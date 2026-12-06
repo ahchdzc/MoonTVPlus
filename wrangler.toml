@@ -14,7 +14,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "moontv"
-database_id = "a20de8cb-4422-427d-9b40-7e3d26f48d8f"
+database_id = "b9754ed3-b4bf-4e09-a20b-27b3390d9985"
 
 # 观影室的 Durable Object。
 # 单个 hub DO 装下所有房间：客户端是先建连、后 emit room:create/join，
