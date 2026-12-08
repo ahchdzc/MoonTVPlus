@@ -64,7 +64,8 @@ jobs:
         run: |
           set -u
           set +e  # GitHub Actions 默认 bash -e，关掉以免单条命令失败直接终止脚本
-          DB="${D1_DATABASE_NAME:-b9754ed3-b4bf-4e09-a20b-27b3390d9985}"
+          # wrangler 只按 wrangler.toml 里的绑定名或 database_name 匹配，传 UUID 会报"找不到数据库"
+          DB="${D1_DATABASE_NAME:-DB}"
           echo "目标数据库: $DB"
 
           echo "## D1 迁移结果" >> "$GITHUB_STEP_SUMMARY"
