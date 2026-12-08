@@ -1,0 +1,64 @@
+name: D1 Migrations
+
+# 只做数据库迁移，不负责部署（部署由 Cloudflare Workers Builds 完成）
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'migrations/**'
+      - '.github/workflows/d1-migrate.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: d1-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install wrangler
+        run: npm i -g wrangler@4.60.0
+
+      - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
+        run: |
+          set -u
+          DB="${D1_DATABASE_NAME:-moontv}"
+          echo "目标 D1 数据库: $DB"
+
+          fail=0
+          for f in $(ls ./migrations/*.sql | sort); do
+            echo "::group::$f"
+            out=$(wrangler d1 execute "$DB" --remote --file="$f" 2>&1)
+            code=$?
+            echo "$out"
+            echo "::endgroup::"
+
+            if [ $code -ne 0 ]; then
+              # SQLite 不支持 ADD COLUMN IF NOT EXISTS，重复执行必然报这两类错，属正常
+              if echo "$out" | grep -qiE "duplicate column name|already exists|Duplicate column"; then
+                echo "↷ 跳过（已应用过）: $f"
+              else
+                echo "::error file=$f::迁移失败，请查看上方输出"
+                fail=1
+              fi
+            fi
+          done
+
+          if [ $fail -ne 0 ]; then
+            echo "存在失败的迁移，任务标记为失败"
+            exit 1
+          fi
+          echo "✅ 全部迁移已处理完成"
