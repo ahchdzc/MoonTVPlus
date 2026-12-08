@@ -63,6 +63,7 @@ jobs:
           D1_DATABASE_NAME: ${{ secrets.D1_DATABASE_NAME }}
         run: |
           set -u
+          set +e  # GitHub Actions 默认 bash -e，关掉以免单条命令失败直接终止脚本
           DB="${D1_DATABASE_NAME:-b9754ed3-b4bf-4e09-a20b-27b3390d9985}"
           echo "目标数据库: $DB"
 
@@ -88,7 +89,10 @@ jobs:
           for f in $(printf '%s\n' "${files[@]}" | sort); do
             name=$(basename "$f")
             echo "::group::$name"
-            out=$(wrangler d1 execute "$DB" --remote --file="$f" 2>&1); code=$?
+            # 注意：GitHub Actions 的 bash 默认带 -e，直接 out=$(cmd) 会因非零退出终止脚本，
+            # 必须放在 || 分支里，才能拿到退出码并打印原始输出
+            code=0
+            out=$(wrangler d1 execute "$DB" --remote --file="$f" 2>&1) || code=$?
             echo "[exit=$code, output_bytes=${#out}]"
             echo "$out"
             echo "::endgroup::"
